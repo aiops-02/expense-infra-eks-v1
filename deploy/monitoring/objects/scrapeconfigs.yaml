@@ -36,11 +36,11 @@ spec:
   metricsPath: /probe
   scrapeInterval: 30s
   staticConfigs:
-    - targets: ["https://expense.${DOMAIN}/"]
+    - targets: ["https://expense.daws90s.shop/"]
       labels: {module: https_2xx, probe: alb}
-    - targets: ["https://expense.${DOMAIN}/api/health/ready"]
+    - targets: ["https://expense.daws90s.shop/api/health/ready"]
       labels: {module: https_2xx, probe: app_ready}
-    - targets: ["http://expense.${DOMAIN}/"]
+    - targets: ["http://expense.daws90s.shop/"]
       labels: {module: http_redirects_to_https, probe: alb_redirect}
   relabelings:
     - sourceLabels: [__address__]

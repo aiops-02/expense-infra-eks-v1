@@ -22,4 +22,4 @@ deploy/secrets/*
 !deploy/secrets/.gitkeep
 *.tfstate*
 .terraform/
-terraform.tfvars
+#terraform.tfvars

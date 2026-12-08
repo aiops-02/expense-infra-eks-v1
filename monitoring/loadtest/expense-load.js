@@ -5,7 +5,7 @@
 // From a machine with k6:
 //   k6 run -e DOMAIN=<domain> -e PROFILE=smoke monitoring/loadtest/expense-load.js
 //
-// BASE_URL: default https://expense.${DOMAIN} (env DOMAIN). One of the two must be set.
+// BASE_URL: default https://expense.<DOMAIN> (env DOMAIN). One of the two must be set.
 // PROFILE:  smoke | steady | spike | mixed   (default smoke)
 //
 // Each virtual user signs up once (its own k6-*@lab.local account: the auth

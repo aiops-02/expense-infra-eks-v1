@@ -26,7 +26,7 @@ data:
     // From a machine with k6:
     //   k6 run -e DOMAIN=<domain> -e PROFILE=smoke monitoring/loadtest/expense-load.js
     //
-    // BASE_URL: default https://expense.${DOMAIN} (env DOMAIN). One of the two must be set.
+    // BASE_URL: default https://expense.<DOMAIN> (env DOMAIN). One of the two must be set.
     // PROFILE:  smoke | steady | spike | mixed   (default smoke)
     //
     // Each virtual user signs up once (its own k6-*@lab.local account: the auth
@@ -167,7 +167,7 @@ spec:
       containers:
         - name: k6
           image: grafana/k6:2.4.0
-          args: [run, -e, BASE_URL=https://expense.${DOMAIN}, -e, PROFILE=steady, /scripts/expense-load.js]
+          args: [run, -e, BASE_URL=https://expense.daws90s.shop, -e, PROFILE=steady, /scripts/expense-load.js]   # CHANGE-ME: your domain
           resources:
             requests: {cpu: 100m, memory: 128Mi}
           volumeMounts:

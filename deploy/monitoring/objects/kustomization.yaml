@@ -1,7 +1,5 @@
-# Our monitoring objects. Apply (what deploy.sh monitoring does):
-#   kubectl kustomize deploy/monitoring/objects/ | deploy/render.sh | kubectl apply -f -
-# render.sh fills in ${DOMAIN} (scrapeconfigs.yaml) from deploy/settings.env, so do not
-# use plain kubectl apply -k here. Preview: the same command without "| kubectl apply -f -".
+# Our monitoring objects. Apply: kubectl apply -k deploy/monitoring/objects/
+# Preview:                       kubectl kustomize deploy/monitoring/objects/
 #
 # Kustomize (built into kubectl) is used for ONE thing: building the dashboard
 # ConfigMaps from the JSON files, so the JSON stays a normal file you can open,

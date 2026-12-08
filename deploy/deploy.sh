@@ -6,11 +6,10 @@
 #   deploy/deploy.sh all          app, then monitoring
 #   deploy/deploy.sh loadtest smoke   one k6 Job (smoke | steady | spike | mixed)
 #
-# Contains only file paths: every value is in a file (deploy/app/, deploy/monitoring/,
-# deploy/versions.yaml, deploy/secrets/). Your own settings (domain, alert e-mail addresses)
-# are in ONE place, deploy/settings.env: files that need them say ${DOMAIN},
-# ${ALERT_EMAIL_FROM}, ${ALERT_EMAIL_TO}, and deploy/render.sh fills them in on the way
-# to the cluster. Safe to run any number of times. See deploy/README.md.
+# Contains only file paths: every value is written out in a file (deploy/app/,
+# deploy/monitoring/, deploy/loadtest/, deploy/versions.yaml, deploy/secrets/), and every
+# command applies a file as it is. Your domain and alert e-mails are on the marked lines
+# (see the root README, phase 2). Safe to run any number of times. See deploy/README.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."   # repo root, so all paths below are relative to it
@@ -21,7 +20,7 @@ step() { printf '\n==> %s\n' "$*"; }
 run()  { printf '+ %s\n' "$*"; "$@"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 usage() {
-  echo "usage: deploy/deploy.sh app | monitoring | all" >&2
+  echo "usage: deploy/deploy.sh app | monitoring | all | loadtest <profile>" >&2
   echo "  app         phase 2: namespaces, Secrets, deploy/app/" >&2
   echo "  monitoring  phase 3: kps + blackbox (Helm), deploy/monitoring/objects/ (needs phase 2)" >&2
   echo "  all         app, then monitoring" >&2
@@ -37,15 +36,18 @@ chart_version() {
   printf '%s' "$v"
 }
 
-# One value from deploy/settings.env, e.g. setting DOMAIN. render.sh checks every
-# setting's format and stops on a bad one.
-setting() { printf '${%s}\n' "$1" | deploy/render.sh; }
-domain() { setting DOMAIN; }
+# The marker word, written in two parts so this file never shows up in a grep for it.
+MARK="CHANGE""-ME"
 
-check_settings() {
-  setting DOMAIN >/dev/null || fail "fix deploy/settings.env (see the message above)"
-  echo "settings (deploy/settings.env): domain $(setting DOMAIN)," \
-       "alert e-mail from $(setting ALERT_EMAIL_FROM) to $(setting ALERT_EMAIL_TO)"
+# Warns (does not stop) when the marked lines still hold the course values: correct
+# for the instructor, wrong for everyone else.
+check_defaults() {
+  local hits
+  hits="$(grep -rn "$MARK" deploy/monitoring deploy/loadtest | grep -E 'daws90s\.shop|info@joindevops\.com' || true)"
+  if [ -n "$hits" ]; then
+    printf '%s\n' "$hits"
+    echo "WARNING: still using the course defaults: edit the $MARK lines if this is not your domain"
+  fi
 }
 
 check_cluster() {
@@ -85,7 +87,7 @@ phase_app() {
 # ---------------------------------------------------------------------------
 phase_monitoring() {
   step "monitoring: checks"
-  check_settings
+  check_defaults
   check_cluster
   command -v helm >/dev/null || fail "helm not found"
   kubectl get namespace expense >/dev/null 2>&1 || fail "namespace expense missing: run deploy/deploy.sh app first"
@@ -102,20 +104,15 @@ phase_monitoring() {
   run helm repo update prometheus-community
 
   step "monitoring: kube-prometheus-stack (release kps; CRDs, Prometheus, Alertmanager, Grafana)"
-  # The values go through render.sh (fills in ${DOMAIN} and the alert e-mails); "-f -" makes Helm read them from the pipe.
-  echo "+ deploy/render.sh deploy/monitoring/kps-values.yaml | helm upgrade --install kps ... -f -"
-  deploy/render.sh deploy/monitoring/kps-values.yaml \
-    | helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring \
-        --version "$KPS_VERSION" -f - --wait --timeout 10m
+  run helm upgrade --install kps prometheus-community/kube-prometheus-stack -n monitoring \
+    --version "$KPS_VERSION" -f deploy/monitoring/kps-values.yaml --wait --timeout 10m
 
   step "monitoring: blackbox exporter (release blackbox)"
   run helm upgrade --install blackbox prometheus-community/prometheus-blackbox-exporter -n monitoring \
     --version "$BLACKBOX_VERSION" -f deploy/monitoring/blackbox-values.yaml --wait
 
   step "monitoring: our objects (ServiceMonitors, rules, ScrapeConfigs, target group bindings, dashboards)"
-  # Same as kubectl apply -k, with ${DOMAIN} filled in between build and apply.
-  echo "+ kubectl kustomize deploy/monitoring/objects/ | deploy/render.sh | kubectl apply -f -"
-  kubectl kustomize deploy/monitoring/objects/ | deploy/render.sh | kubectl apply -f -
+  run kubectl apply -k deploy/monitoring/objects/
 }
 
 # ---------------------------------------------------------------------------
@@ -123,12 +120,11 @@ phase_loadtest() {
   local f="deploy/loadtest/k6-${1:-}.yaml"
   { [ -n "${1:-}" ] && [ -f "$f" ]; } || usage
   step "loadtest: $1"
-  check_settings
+  check_defaults
   check_cluster
   # A Job can't be applied over a previous run (its template is immutable): remove it first.
   run kubectl -n expense delete job "k6-$1" --ignore-not-found
-  echo "+ deploy/render.sh $f | kubectl apply -f -"
-  deploy/render.sh "$f" | kubectl apply -f -
+  run kubectl apply -f "$f"
   echo "follow it: kubectl -n expense logs -f job/k6-$1"
 }
 
@@ -136,8 +132,9 @@ phase_loadtest() {
 summary() {
   step "Done"
   if command -v helm >/dev/null; then run helm list -A; fi
+  # The domain is written out in the YAML; take it from the public blackbox target.
   local domain
-  domain="$(domain)"
+  domain="$(grep -o -m1 'https://expense[.][a-z0-9.-]*' deploy/monitoring/objects/scrapeconfigs.yaml | sed 's|https://expense[.]||')"
   cat <<EOF
 
 App:          https://expense.$domain
@@ -150,9 +147,9 @@ EOF
 }
 
 case "${1:-}" in
-  app)        check_settings; phase_app; summary ;;
+  app)        phase_app; summary ;;
   monitoring) phase_monitoring; summary ;;
-  all)        check_settings; phase_app; phase_monitoring; summary ;;
+  all)        phase_app; phase_monitoring; summary ;;
   loadtest)   phase_loadtest "${2:-}" ;;
   *)          usage ;;
 esac

@@ -1,9 +1,8 @@
 # kube-prometheus-stack values (release kps, namespace monitoring), applied by deploy/deploy.sh.
 # Chart version: deploy/versions.yaml. Every key below was checked against the
 # values.yaml / templates of the pinned chart (monitoring/versions.md).
-# No secrets and no ARNs here. daws90s.shop (3 external URLs) and ${ALERT_EMAIL_FROM}/${ALERT_EMAIL_TO}
-# (Alertmanager e-mail) are filled in by deploy.sh
-# from deploy/settings.env (see the result: deploy/render.sh deploy/monitoring/kps-values.yaml).
+# No secrets and no ARNs here. Your domain (3 external URLs) and the alert e-mail addresses
+# (3 lines) are written out: edit the 6 lines with the marker comment (see deploy/README.md).
 # Replaces the old monitoring/values/kps.yaml + kps-blackbox.yaml: the blackbox
 # jobs are ScrapeConfig objects now (deploy/monitoring/objects/scrapeconfigs.yaml), so there is
 # no additionalScrapeConfigsSecret.
@@ -67,7 +66,7 @@ prometheusOperator:
 prometheus:
   prometheusSpec:
     # Links in alerts and the UI (ALB host, admin_cidrs only).
-    externalUrl: https://prometheus.daws90s.shop
+    externalUrl: https://prometheus.CHANGE-ME   # CHANGE-ME: your domain
 
     scrapeInterval: 15s # course standard; the chart default is 30s
     evaluationInterval: 15s
@@ -108,7 +107,7 @@ prometheus:
 # ---- Alertmanager
 alertmanager:
   alertmanagerSpec:
-    externalUrl: https://alertmanager.daws90s.shop
+    externalUrl: https://alertmanager.CHANGE-ME   # CHANGE-ME: your domain
     # Secret alertmanager-secrets (keys slack-webhook-url, smtp-password) from
     # deploy/secrets/monitoring-alertmanager-secrets.yaml, mounted at
     # /etc/alertmanager/secrets/alertmanager-secrets/.
@@ -156,10 +155,12 @@ alertmanager:
             channel: "#aiops-alerts"
             send_resolved: true
         email_configs:
-          - to: m.sivakmrreddy@gmail.com          # deploy/settings.env
-            from: info@joindevops.com       # deploy/settings.env
+          # Sent through Gmail: from = the Gmail account whose app password is smtp-password
+          # in deploy/secrets/monitoring-alertmanager-secrets.yaml; it also logs in (auth_username).
+          - to: CHANGE-ME                   # CHANGE-ME: alert recipient
+            from: CHANGE-ME                 # CHANGE-ME: Gmail account of the app password
             smarthost: smtp.gmail.com:587
-            auth_username: info@joindevops.com  # the sending Gmail account logs in to SMTP
+            auth_username: CHANGE-ME        # CHANGE-ME: same as from
             auth_password_file: /etc/alertmanager/secrets/alertmanager-secrets/smtp-password
             send_resolved: true
     inhibit_rules:
@@ -178,7 +179,8 @@ grafana:
 
   grafana.ini:
     server:
-      root_url: https://grafana.daws90s.shop # correct redirects behind the ALB
+      # correct redirects behind the ALB
+      root_url: https://grafana.CHANGE-ME   # CHANGE-ME: your domain
     analytics:
       reporting_enabled: false
 
